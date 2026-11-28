@@ -1,36 +1,41 @@
-# AirMitra - Urban Air Quality Assistant
+# AirMitra — Urban Air Quality Assistant
 
 A GenAI-powered assistant that helps families and communities navigate severe winter smog and urban air pollution: **low-emission daily routines, indoor air-quality hacks, and sustainable alternatives tailored to location and lifestyle, with the direct impact of every choice spelled out in numbers.**
 
-Built for **PromptWars Virtual - Main Challenge 06** (Google for Developers x Hack2skill), using **Google Antigravity** and the **Gemini API**.
+Built for **PromptWars Virtual — Main Challenge 06** (Google for Developers × Hack2skill), using **Google Antigravity** as the development environment and the **Gemini API** for the explanation layer.
 
-## Product principles
-
-Air-quality advice fails when the model invents the facts. AirMitra inverts the trust model:
-
-1. **A deterministic engine computes every number** the app displays: CPCB AQI bands and breakpoints, the active GRAP stage, the safest hour-by-hour activity windows, the estimated PM2.5 reduction of each indoor intervention, and the CO2/PM2.5 avoided by each sustainable swap.
-2. **Gemini receives only verified structured data** and personalises the explanation - it never decides and never invents a figure.
-3. **A number lock** mechanically rejects any model output containing figures that are not in the verified payload.
-
-All statutory facts (CPCB AQI bands and breakpoints, GRAP stages, WHO 2021 guidelines, NIOSH filter evidence, indicative emission factors) are kept in verified tables with sources.
-
-## Planned modules
+## The five modules
 
 | Module | What it does |
 | --- | --- |
-| My Air Now | Live AQI for your location, active GRAP stage, data provenance and timestamps |
-| Day Planner | Hour-by-hour windows for school runs, commutes, exercise and errands |
-| Indoor Air Hacks | Ranked indoor actions led by the DIY box-fan filter (MERV13), with estimated reduction and cost |
-| Sustainable Swaps | Commute, heating and waste-burning alternatives with quantified CO2/PM2.5 avoided |
-| Impact Ledger & Family Card | Weekly exposure summary, exportable as a shareable community checklist |
+| **My Air Now** | Live AQI + PM2.5 for the family's city, CPCB band, active GRAP stage, cleanest-hour forecast — with data provenance and timestamps on every reading |
+| **Day Planner** | Moves flexible activities (school runs, commutes, exercise, errands) out of the dirtiest hours; quantifies the exposure (µg/m³-hours) moved out of peak |
+| **Indoor Hacks** | Ranked indoor interventions — DIY box-fan filter (MERV13), ventilation timing, wet mopping — scored on rupees-per-clean-air with evidence labels |
+| **Sustainable Swaps** | Commute, heating and waste-burning alternatives with weekly CO₂/PM2.5 avoided translated into scooter-km and cigarette-equivalents |
+| **Impact Ledger** | The family's running ledger of adopted actions and avoided emissions — the direct impact of every choice, persisted across sessions |
+
+## Product principles: code decides, Gemini explains
+
+Air-quality advice fails when the model invents the facts. AirMitra inverts the trust model:
+
+1. **A deterministic engine computes every number** the app displays: AQI bands use CPCB breakpoints; GRAP stages follow the graded response plan; safe hours, filter gains and emissions avoided come from published profiles (`src/lib/air/engine.ts`). No model touches the maths.
+2. **Gemini receives only verified structured data** and personalises the explanation — it never decides and never invents a figure (`src/lib/ai.ts`).
+3. **A mechanical number-lock strips invented figures.** Before any Gemini sentence reaches the screen, every number in it is matched against the verified payload; anything the payload does not contain is cut and the strip reports it. If Gemini is unreachable, a deterministic template narrates the same payload — and the UI always discloses which path produced the text.
+
+### GenAI stack
+
+- **Google Gemini** via `@google/generative-ai`, with a resilient model cascade:
+  `gemini-flash-latest → gemini-2.5-flash → gemini-2.5-flash-lite → gemini-1.5-flash`.
+- Built and iterated with **Google Antigravity** as the development environment.
 
 ## Tech stack
 
 - **Next.js 16** (App Router) + **TypeScript 5**
-- **Tailwind CSS 4** + **shadcn/ui** (New York) + **Lucide** icons
-- **Gemini API** (cascade: gemini-flash-latest -> 2.5-flash -> 2.5-flash-lite -> 1.5-flash) for the explanation layer
-- Air-quality data: **Google Air Quality API** primary, **WAQI (aqicn.org)** fallback, bundled winter snapshot for offline demo resilience
-- **Vitest** for the engine, route-handler and adversarial number-lock tests (Phase P1+)
+- **Tailwind CSS 4** + **shadcn/ui** (New York, pruned to what the app imports) + **Lucide** icons
+- **Framer Motion** for the non-static interface: dock navigation with sliding active indicator, blur/fade module transitions, scroll-reveal sections, count-up figures, spring-smoothed gauges, live-feed provenance chips
+- **Recharts** for the 24-hour PM2.5 forecast chart
+- **Zustand** (localStorage-persisted) for the family's shared state across modules
+- Air-quality data: **Open-Meteo Air-Quality API (CAMS global forecast)**, requested per city with an hourly PM2.5 series; a clearly-labelled seasonal model takes over when the feed is unreachable
 
 ## Getting started
 
@@ -44,7 +49,7 @@ npm install
 npm run dev
 ```
 
-Health check: `GET /api` returns service status and build phase.
+Health check: `GET /api` returns service status.
 
 ### Environment variables
 
@@ -52,37 +57,31 @@ Copy `.env.example` to `.env.local` and fill what you have:
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `GEMINI_API_KEY` | From the AI phase on | Gemini API key from Google AI Studio |
-| `GOOGLE_AQ_API_KEY` | Optional | Google Maps Platform Air Quality API (current conditions, 96 h forecast, local CPCB index) |
-| `WAQI_TOKEN` | Optional | Free fallback token from https://aqicn.org/data-platform/token/ |
-| `DATABASE_URL` | Unused in Phase 0 | Prisma/SQLite connection string |
+| `GEMINI_API_KEY` | For live Gemini narration | Gemini API key from Google AI Studio. Without it the app falls back to the deterministic narrator, honestly labelled in the UI |
 
-Keys are read server-side only and are never exposed to the browser.
+Air-quality data needs no key (Open-Meteo is free). Keys are read server-side only and are never exposed to the browser.
+
+## Data sources & attribution
+
+- **Air quality:** Open-Meteo Air-Quality API (CAMS). Every response carries its source and timestamp in the UI; when the feed is down, a labelled seasonal model takes over.
+- **Bands & GRAP:** CPCB National AQI breakpoints and the CAQM Graded Response Action Plan.
+- **Conversion factors:** published emission profiles for two-wheelers, buses and household fuels, used for the impact translations (scooter-km, cigarette-equivalents).
 
 ## Deployment (Vercel)
 
 The repository is deploy-ready: framework auto-detects as Next.js, no custom configuration needed.
 
 1. Go to https://vercel.com/new/Source-sucker/urban-air-assistant
-2. Import the repository, keep the detected build settings (`npm run build` / `next build`)
-3. Add environment variables (`GEMINI_API_KEY` now; data-source keys as they come online)
-4. Deploy - every push to `main` redeploys automatically
-
-CLI alternative:
-
-```bash
-npm i -g vercel
-vercel login
-vercel link --project urban-air-assistant
-vercel --prod
-```
+2. Import the repository, keep the detected build settings (`next build`)
+3. Add `GEMINI_API_KEY` in project settings
+4. Deploy — every push to `main` redeploys automatically
 
 ## Repository notes
 
-- `<!-- DEPLOYED_URL -->` and `<!-- VIDEO_URL -->` placeholders in this README are filled at submission time.
-- Air-quality data attribution (CPCB / WAQI / Google) is displayed in-app next to every reading, as required by the data providers.
-- Hackathon: PromptWars Virtual bi-weekly format - build with Google Antigravity, submit repo + live preview + LinkedIn build-in-public post.
+- `<!-- DEPLOYED_URL -->` and `<!-- VIDEO_URL -->` placeholders are filled at submission time.
+- Air-quality data attribution is displayed in-app next to every reading, as required by the data providers.
+- Hackathon: PromptWars Virtual bi-weekly format — build with Google Antigravity, submit repo + live preview + LinkedIn build-in-public post.
 
 ## License
 
-MIT - see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE).

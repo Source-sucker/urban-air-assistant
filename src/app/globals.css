@@ -120,3 +120,85 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   AirMitra FX keyframes (React Bits / 21st.dev patterns)
+--------------------------------------------------------------------------- */
+
+/* Shiny text shimmer sweep */
+@keyframes shiny-sweep {
+  0% {
+    background-position: 200% center;
+  }
+  100% {
+    background-position: -200% center;
+  }
+}
+.animate-shiny {
+  animation: shiny-sweep 3.5s linear infinite;
+}
+
+/* Animated gradient text */
+@keyframes gradient-pan {
+  0% {
+    background-position: 0% center;
+  }
+  50% {
+    background-position: 100% center;
+  }
+  100% {
+    background-position: 0% center;
+  }
+}
+.animate-gradient-x {
+  animation: gradient-pan 6s ease infinite;
+}
+
+/* Marquee (duplicated content slides left) */
+@keyframes marquee-slide {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.animate-marquee {
+  animation: marquee-slide 40s linear infinite;
+}
+
+/* Slow conic spin for StarBorder */
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.animate-spin-slow {
+  animation: spin-slow 5s linear infinite;
+}
+
+/* Dark scrollbar for the dark shell */
+.bg-stone-950 ::-webkit-scrollbar,
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(16, 185, 129, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-shiny,
+  .animate-gradient-x,
+  .animate-marquee,
+  .animate-spin-slow {
+    animation: none;
+  }
+}
