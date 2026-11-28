@@ -1,0 +1,35 @@
+# dependencies
+node_modules/
+
+# next.js build output
+.next/
+out/
+standalone/
+
+# environment files (never commit keys)
+.env
+.env.local
+.env*.local
+.env.production
+
+# sandbox / local artifacts
+*.log
+.zscripts/
+tool-results/
+Caddyfile
+examples/
+mini-services/
+db/*.db
+
+# os / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# vercel
+.vercel/
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
