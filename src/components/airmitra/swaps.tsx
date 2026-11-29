@@ -14,8 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SpotlightCard, StarBorder } from "@/components/fx/cards";
 import { SpringNumber } from "@/components/fx/numbers";
 import { useAirMitra } from "@/lib/store";
-import { SWAP_CATEGORIES } from "@/lib/air/engine";
-import type { SwapResult, SwapOption } from "@/lib/air/engine";
+import type { SwapResult } from "@/lib/air/engine";
 import { ModuleHeader, AiExplain } from "./shared";
 
 const CATEGORY_ICONS = { commute: Bus, heating: Flame, waste: Trash2 } as const;
@@ -35,6 +34,19 @@ const OPTION_ICONS: Record<string, typeof Bike> = {
   compost: Leaf,
 };
 
+interface MetaOption {
+  id: string;
+  label: string;
+  desc: string;
+}
+
+interface MetaCategory {
+  id: "commute" | "heating" | "waste";
+  label: string;
+  baselineId: string;
+  options: MetaOption[];
+}
+
 interface SwapsResponse {
   results: SwapResult[];
   totals: { co2Kg: number; pmGrams: number; rupees: number; scooterKm: number; cigarettes: number };
@@ -46,8 +58,23 @@ export function SwapsModule() {
   const addToLedger = useAirMitra((s) => s.addToLedger);
   const ledger = useAirMitra((s) => s.ledger);
   const ledgerKeys = useMemo(() => ledger.map((e) => e.key), [ledger]);
+  const [cats, setCats] = useState<MetaCategory[]>([]);
   const [data, setData] = useState<SwapsResponse | null>(null);
   const [loading, setLoading] = useState(true);
+
+  // Swap catalog comes from the backend — the client bundles no emission data.
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch("/api/meta");
+        if (!res.ok) throw new Error("meta failed");
+        const json = (await res.json()) as { swapCategories: MetaCategory[] };
+        setCats(json.swapCategories);
+      } catch {
+        setCats([]);
+      }
+    })();
+  }, []);
 
   const load = useCallback(async (sel: Record<string, string>) => {
     setLoading(true);
@@ -57,6 +84,7 @@ export function SwapsModule() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(sel),
       });
+      if (!res.ok) throw new Error("swaps failed");
       setData((await res.json()) as SwapsResponse);
     } catch {
       setData(null);
@@ -86,9 +114,9 @@ export function SwapsModule() {
         desc="Choose what your household actually does this week — the engine converts each swap into kilograms of CO2, grams of PM2.5 and rupees, with plain-language translations."
       />
 
-      {/* Selectors */}
+      {/* Selectors — categories fetched from /api/meta */}
       <div className="grid gap-4 lg:grid-cols-3">
-        {SWAP_CATEGORIES.map((cat) => {
+        {cats.map((cat) => {
           const Icon = CATEGORY_ICONS[cat.id];
           return (
             <Card key={cat.id} className="border-white/10 bg-white/[0.04]">
@@ -107,8 +135,11 @@ export function SwapsModule() {
             </Card>
           );
         })}
-        {loading && !data
+        {cats.length === 0
           ? [0, 1, 2].map((i) => <Skeleton key={i} className="h-56 rounded-xl bg-white/5" />)
+          : null}
+        {loading && !data && cats.length > 0
+          ? [0, 1, 2].map((i) => <Skeleton key={`r${i}`} className="h-56 rounded-xl bg-white/5" />)
           : null}
       </div>
 
@@ -241,7 +272,7 @@ function SwapSelector({
   onSelect,
 }: {
   category: string;
-  options: SwapOption[];
+  options: MetaOption[];
   selected: string;
   onSelect: (id: string) => void;
 }) {

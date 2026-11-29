@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAirData, planDay, ACTIVITY_DEFS } from "@/lib/air/engine";
+import { getAirData, planDay, ACTIVITY_DEFS, AirFeedError } from "@/lib/air/engine";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +19,12 @@ export async function POST(req: NextRequest) {
       plan,
     });
   } catch (e) {
+    if (e instanceof AirFeedError) {
+      return NextResponse.json(
+        { error: "live feed unavailable", detail: String(e) },
+        { status: 503 },
+      );
+    }
     return NextResponse.json({ error: "plan failed", detail: String(e) }, { status: 500 });
   }
 }

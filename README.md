@@ -35,7 +35,7 @@ Air-quality advice fails when the model invents the facts. AirMitra inverts the 
 - **Framer Motion** for the non-static interface: dock navigation with sliding active indicator, blur/fade module transitions, scroll-reveal sections, count-up figures, spring-smoothed gauges, live-feed provenance chips
 - **Recharts** for the 24-hour PM2.5 forecast chart
 - **Zustand** (localStorage-persisted) for the family's shared state across modules
-- Air-quality data: **Open-Meteo Air-Quality API (CAMS global forecast)**, requested per city with an hourly PM2.5 series; a clearly-labelled seasonal model takes over when the feed is unreachable
+- Air-quality data: **Open-Meteo Air-Quality API (CAMS global forecast)**, requested per city with a real 24-hour PM2.5 series anchored on the current hour; if the feed is unreachable the UI shows an honest "feed unavailable" state with retry — never estimated numbers
 
 ## Getting started
 
@@ -63,7 +63,7 @@ Air-quality data needs no key (Open-Meteo is free). Keys are read server-side on
 
 ## Data sources & attribution
 
-- **Air quality:** Open-Meteo Air-Quality API (CAMS). Every response carries its source and timestamp in the UI; when the feed is down, a labelled seasonal model takes over.
+- **Air quality:** Open-Meteo Air Quality API (CAMS). Every response carries its source and timestamp in the UI; if the feed is down, modules show an explicit unavailable state with retry instead of substitute data.
 - **Bands & GRAP:** CPCB National AQI breakpoints and the CAQM Graded Response Action Plan.
 - **Conversion factors:** published emission profiles for two-wheelers, buses and household fuels, used for the impact translations (scooter-km, cigarette-equivalents).
 

@@ -10,11 +10,11 @@ export async function POST(req: NextRequest) {
       heating?: string;
       waste?: string;
     };
-    const { results, totals } = computeSwaps({
-      commute: body.commute,
-      heating: body.heating,
-      waste: body.waste,
-    });
+    const selections: Record<string, string> = {};
+    if (body.commute) selections.commute = body.commute;
+    if (body.heating) selections.heating = body.heating;
+    if (body.waste) selections.waste = body.waste;
+    const { results, totals } = computeSwaps(selections);
     return NextResponse.json({ results, totals });
   } catch (e) {
     return NextResponse.json({ error: "swaps failed", detail: String(e) }, { status: 500 });

@@ -53,7 +53,7 @@ export const useAirMitra = create<AirMitraState>()(
       roomSqft: 120,
       budgetInr: 3000,
       swaps: { commute: "scooter", heating: "koora", waste: "burn" },
-      familyName: "Sharma Family",
+      familyName: "",
       ledger: [],
       setCity: (city) => set({ city }),
       toggleActivity: (id) =>

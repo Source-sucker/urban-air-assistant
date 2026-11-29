@@ -30,78 +30,41 @@ function istDateKey(date: Date): string {
   return `${date.getUTCFullYear()}-${date.getUTCMonth() + 1}-${date.getUTCDate()}`;
 }
 
-function hashSeed(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return (h >>> 0) / 4294967295;
-}
-
-// ---------------------------------------------------------------------------
-// Deterministic seasonal model (fallback when the live feed is unreachable)
-// ---------------------------------------------------------------------------
-
-// Month multipliers on the winter baseline (0-indexed): Nov-Jan smog season.
-const MONTH_MULT = [1.15, 1.05, 0.85, 0.7, 0.6, 0.5, 0.48, 0.52, 0.62, 0.92, 1.22, 1.28];
-
-// Diurnal profile: twin peaks 6-10h and 19-23h, dip 13-16h.
-function diurnalFactor(hour: number): number {
-  const morning = Math.exp(-Math.pow(hour - 8, 2) / 8);
-  const evening = Math.exp(-Math.pow(hour - 21, 2) / 10);
-  const dip = Math.exp(-Math.pow(hour - 14.5, 2) / 14);
-  return 0.72 + 0.42 * morning + 0.5 * evening - 0.24 * dip;
-}
-
 export interface HourPoint {
   hour: number; // 0-23 IST
   hourLabel: string;
   pm25: number;
-  pm10: number;
+  pm10: number | null; // null when the feed omits it — never fabricated
   aqi: number;
   band: Band;
-}
-
-function modelHourly(city: City, startHour: number, dateKey: string): HourPoint[] {
-  const month = Number(dateKey.split("-")[1]) - 1;
-  const mult = MONTH_MULT[month];
-  const pts: HourPoint[] = [];
-  for (let i = 0; i < 24; i++) {
-    const hour = (startHour + i) % 24;
-    const noise = 0.93 + 0.14 * hashSeed(`${city.id}-${dateKey}-${hour}`);
-    const pm25 = Math.max(
-      8,
-      Math.round(city.winterPm25 * mult * diurnalFactor(hour) * noise),
-    );
-    pts.push({
-      hour,
-      hourLabel: `${String(hour).padStart(2, "0")}:00`,
-      pm25,
-      pm10: Math.round(pm25 * 1.4),
-      aqi: aqiFromPm25(pm25),
-      band: bandFromPm25(pm25),
-    });
-  }
-  return pts;
 }
 
 // ---------------------------------------------------------------------------
 // Live data (Open-Meteo Air Quality API — free, no key) with in-memory cache
 // ---------------------------------------------------------------------------
 
-export type DataSource = "open-meteo-live" | "seasonal-model";
+export type DataSource = "open-meteo-live";
+
+// Thrown when the live feed is unreachable — the API surfaces 503 and the UI
+// shows an honest "feed unavailable" state. No synthetic data is ever shown.
+export class AirFeedError extends Error {
+  constructor(cityName: string, cause?: unknown) {
+    super(`Live air-quality feed unavailable for ${cityName}`);
+    this.name = "AirFeedError";
+    this.cause = cause;
+  }
+}
 
 interface CacheEntry {
   pts: HourPoint[];
-  current: { pm25: number; pm10: number };
+  current: { pm25: number; pm10: number | null };
   fetchedAt: Date;
 }
 
 const cache = new Map<string, CacheEntry>();
 const CACHE_TTL_MS = 10 * 60 * 1000;
 
-async function fetchLiveHourly(city: City): Promise<CacheEntry> {
+async function fetchLiveOnce(city: City): Promise<CacheEntry> {
   const url =
     `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${city.lat}` +
     `&longitude=${city.lon}&current=pm2_5,pm10&hourly=pm2_5,pm10` +
@@ -118,22 +81,28 @@ async function fetchLiveHourly(city: City): Promise<CacheEntry> {
     const times = json.hourly?.time ?? [];
     const p25 = json.hourly?.pm2_5 ?? [];
     const p10 = json.hourly?.pm10 ?? [];
-    // Anchor on the current IST hour so "now" is always the first point.
+    // Anchor on the current IST hour so "now" is always the first point, then
+    // keep pulling forecast hours (today + tomorrow) until 24 points — the
+    // real 24h horizon comes from the feed, never from a synthetic model.
     const now = istNow();
     const anchorHour = now.getUTCHours();
+    const todayKey = istDateKey(now);
+    const tomorrowKey = istDateKey(new Date(now.getTime() + 86400000));
     const pts: HourPoint[] = [];
     for (let i = 0; i < times.length && pts.length < 24; i++) {
       const t = times[i];
+      const day = t.slice(0, 10);
       const h = Number(t.slice(11, 13));
-      if (t.slice(0, 10) !== istDateKey(now) || h < anchorHour) continue;
+      if (day !== todayKey && day !== tomorrowKey) continue;
+      if (day === todayKey && h < anchorHour) continue;
       const v25 = p25[i];
       if (v25 == null || Number.isNaN(v25)) continue;
-      const v10 = p10[i] ?? v25 * 1.4;
+      const v10 = p10[i];
       pts.push({
         hour: h,
         hourLabel: `${String(h).padStart(2, "0")}:00`,
         pm25: Math.round(v25),
-        pm10: Math.round(v10),
+        pm10: v10 != null && !Number.isNaN(v10) ? Math.round(v10) : null,
         aqi: aqiFromPm25(v25),
         band: bandFromPm25(v25),
       });
@@ -152,6 +121,22 @@ async function fetchLiveHourly(city: City): Promise<CacheEntry> {
   }
 }
 
+// Transient upstream blips (DNS hiccups, one-off connection resets) happen —
+// retry with backoff so a single flake never degrades the experience. If the
+// feed is genuinely down, this throws and the UI shows its honest error state.
+async function fetchLiveHourly(city: City): Promise<CacheEntry> {
+  let lastErr: unknown = null;
+  for (const backoff of [0, 400, 1200]) {
+    if (backoff) await new Promise((r) => setTimeout(r, backoff));
+    try {
+      return await fetchLiveOnce(city);
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr ?? new Error("open-meteo unreachable");
+}
+
 export interface AirData {
   city: City;
   source: DataSource;
@@ -159,7 +144,7 @@ export interface AirData {
   fetchedAt: string; // "HH:MM IST"
   current: {
     pm25: number;
-    pm10: number;
+    pm10: number | null;
     aqi: number;
     band: Band;
   };
@@ -172,50 +157,41 @@ export interface AirData {
 export async function getAirData(cityId?: string | null): Promise<AirData> {
   const city = getCity(cityId);
   const now = istNow();
-  const dateKey = istDateKey(now);
-  let entry: CacheEntry | null = null;
-  let source: DataSource = "seasonal-model";
 
   const cached = cache.get(city.id);
-  if (cached && Date.now() - cached.fetchedAt.getTime() < CACHE_TTL_MS) {
-    entry = cached;
-    source = "open-meteo-live";
+  const entry =
+    cached && Date.now() - cached.fetchedAt.getTime() < CACHE_TTL_MS
+      ? cached
+      : null;
+
+  let live: CacheEntry;
+  if (entry) {
+    live = entry;
   } else {
     try {
-      entry = await fetchLiveHourly(city);
-      source = "open-meteo-live";
-      cache.set(city.id, entry);
-    } catch {
-      source = "seasonal-model";
+      live = await fetchLiveHourly(city);
+    } catch (e) {
+      throw new AirFeedError(city.name, e);
     }
+    cache.set(city.id, live);
   }
 
-  const pts =
-    entry?.pts && entry.pts.length >= 6
-      ? entry.pts
-      : modelHourly(city, now.getUTCHours(), dateKey);
-  if (!entry) entry = { pts, current: { pm25: pts[0].pm25, pm10: pts[0].pm10 }, fetchedAt: now };
-
-  const currentPm25 =
-    source === "open-meteo-live" ? Math.round(entry.current.pm25) : pts[0].pm25;
+  const currentPm25 = Math.round(live.current.pm25);
   const currentPm10 =
-    source === "open-meteo-live" ? Math.round(entry.current.pm10) : pts[0].pm10;
+    live.current.pm10 != null ? Math.round(live.current.pm10) : null;
   const aqi = aqiFromPm25(currentPm25);
 
-  const cleanest = pts.reduce((a, b) => (b.pm25 < a.pm25 ? b : a), pts[0]);
-  const dirtiest = pts.reduce((a, b) => (b.pm25 > a.pm25 ? b : a), pts[0]);
+  const cleanest = live.pts.reduce((a, b) => (b.pm25 < a.pm25 ? b : a), live.pts[0]);
+  const dirtiest = live.pts.reduce((a, b) => (b.pm25 > a.pm25 ? b : a), live.pts[0]);
 
   return {
     city,
-    source,
-    provenance:
-      source === "open-meteo-live"
-        ? `Open-Meteo Air Quality API (CAMS model), pulled live for ${city.name}`
-        : `Live feed unreachable — deterministic winter model for ${city.name} (CPCB-typical profiles)`,
-    fetchedAt: istStamp(entry.fetchedAt),
+    source: "open-meteo-live",
+    provenance: `Open-Meteo Air Quality API (CAMS model), pulled live for ${city.name}`,
+    fetchedAt: istStamp(live.fetchedAt),
     current: { pm25: currentPm25, pm10: currentPm10, aqi, band: bandFromAqi(aqi) },
     grap: grapForAqi(aqi),
-    hourly: pts,
+    hourly: live.pts,
     cleanest,
     dirtiest,
   };

@@ -30,6 +30,13 @@ import { ModuleHeader, AiExplain } from "./shared";
 
 const ICONS = { graduation: GraduationCap, bus: Bus, bike: Bike, shopping: ShoppingBasket, door: DoorOpen } as const;
 
+interface MetaActivity {
+  id: string;
+  label: string;
+  icon: keyof typeof ICONS;
+  defaultHour: number;
+}
+
 interface PlanResponse {
   plan: PlanResult;
   source: string;
@@ -42,25 +49,42 @@ export function PlannerModule() {
   const activities = useAirMitra((s) => s.activities);
   const toggleActivity = useAirMitra((s) => s.toggleActivity);
   const addToLedger = useAirMitra((s) => s.addToLedger);
+  const [meta, setMeta] = useState<MetaActivity[]>([]);
   const [hourly, setHourly] = useState<HourPoint[]>([]);
   const [result, setResult] = useState<PlanResult | null>(null);
   const [loading, setLoading] = useState(false);
-  const [ran, setRan] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Activity definitions come from the backend catalog, not the client bundle.
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch("/api/meta");
+        if (!res.ok) throw new Error("meta failed");
+        const json = (await res.json()) as { activities: MetaActivity[] };
+        setMeta(json.activities);
+      } catch {
+        setMeta([]);
+      }
+    })();
+  }, []);
 
   const fetchPlan = useCallback(
     async (cityId: string, ids: string[]) => {
       setLoading(true);
+      setError(null);
       try {
         const res = await fetch("/api/plan", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ city: cityId, activities: ids }),
         });
+        if (!res.ok) throw new Error("plan unavailable");
         const json = (await res.json()) as PlanResponse;
         setResult(json.plan);
-        setRan(true);
       } catch {
         setResult(null);
+        setError("The live air-quality feed could not be reached, so no plan was computed — AirMitra never plans around estimated numbers. Retry in a moment.");
       }
       setLoading(false);
     },
@@ -75,13 +99,14 @@ export function PlannerModule() {
 
   const maxPm = useMemo(() => Math.max(1, ...hourly.map((h) => h.pm25)), [hourly]);
 
-  // The strip needs the same hourly series the plan used; derive it from result fetch? We fetch /api/aqi for the strip.
+  // The strip uses the same live hourly series the plan is computed from.
   useEffect(() => {
     (async () => {
       try {
         const res = await fetch(`/api/aqi?city=${city}`);
-        const json = (await res.json()) as { hourly: HourPoint[] };
-        setHourly(json.hourly);
+        if (!res.ok) throw new Error("feed unavailable");
+        const json = (await res.json()) as { hourly?: HourPoint[] };
+        setHourly(json.hourly ?? []);
       } catch {
         setHourly([]);
       }
@@ -121,50 +146,46 @@ export function PlannerModule() {
         }
       />
 
-      {/* Activity toggles */}
+      {/* Activity toggles — definitions fetched from /api/meta */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        {(
-          [
-            { id: "school", label: "School run", hour: 8, icon: "graduation" },
-            { id: "commute", label: "Office commute", hour: 9, icon: "bus" },
-            { id: "jog", label: "Morning jog", hour: 7, icon: "bike" },
-            { id: "market", label: "Market / errands", hour: 18, icon: "shopping" },
-            { id: "airing", label: "Air out the house", hour: 7, icon: "door" },
-          ] as const
-        ).map((a) => {
-          const Icon = ICONS[a.icon];
-          const active = activities.includes(a.id);
-          return (
-            <motion.button
-              key={a.id}
-              type="button"
-              whileTap={{ scale: 0.97 }}
-              onClick={() => toggleActivity(a.id)}
-              aria-pressed={active}
-              className={`flex items-center gap-3 rounded-xl border p-4 text-left transition-colors ${
-                active
-                  ? "border-emerald-500/50 bg-emerald-500/10"
-                  : "border-white/10 bg-white/[0.03] hover:border-white/25"
-              }`}
-            >
-              <Icon className={`h-5 w-5 ${active ? "text-emerald-300" : "text-stone-500"}`} aria-hidden="true" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-stone-200">{a.label}</p>
-                <p className="text-xs text-stone-500">usual {String(a.hour).padStart(2, "0")}:00</p>
-              </div>
-              <span
-                aria-hidden="true"
-                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
+        {meta.length === 0 ? (
+          [0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-[84px] rounded-xl bg-white/5" />)
+        ) : (
+          meta.map((a) => {
+            const Icon = ICONS[a.icon] ?? Clock;
+            const active = activities.includes(a.id);
+            return (
+              <motion.button
+                key={a.id}
+                type="button"
+                whileTap={{ scale: 0.97 }}
+                onClick={() => toggleActivity(a.id)}
+                aria-pressed={active}
+                className={`flex items-center gap-3 rounded-xl border p-4 text-left transition-colors ${
                   active
-                    ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-300"
-                    : "border-white/15 bg-transparent"
+                    ? "border-emerald-500/50 bg-emerald-500/10"
+                    : "border-white/10 bg-white/[0.03] hover:border-white/25"
                 }`}
               >
-                {active ? <Check className="h-3.5 w-3.5" /> : null}
-              </span>
-            </motion.button>
-          );
-        })}
+                <Icon className={`h-5 w-5 ${active ? "text-emerald-300" : "text-stone-500"}`} aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-stone-200">{a.label}</p>
+                  <p className="text-xs text-stone-500">usual {String(a.defaultHour).padStart(2, "0")}:00</p>
+                </div>
+                <span
+                  aria-hidden="true"
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                    active
+                      ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-300"
+                      : "border-white/15 bg-transparent"
+                  }`}
+                >
+                  {active ? <Check className="h-3.5 w-3.5" /> : null}
+                </span>
+              </motion.button>
+            );
+          })
+        )}
       </div>
 
       {/* 24h heat strip */}
@@ -324,6 +345,21 @@ export function PlannerModule() {
 
           <AiExplain topic="planner" payload={{ plan: result }} />
         </>
+      ) : error ? (
+        <Card className="border-rose-500/30 bg-rose-500/5">
+          <CardContent className="flex flex-col items-start gap-4 p-6 text-sm text-rose-200">
+            <p>{error}</p>
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-rose-500/40 text-rose-200 hover:bg-rose-500/10"
+              onClick={() => fetchPlan(city, activities)}
+            >
+              <Play className="mr-2 h-4 w-4" aria-hidden="true" />
+              Retry live feed
+            </Button>
+          </CardContent>
+        </Card>
       ) : (
         <Card className="border-amber-500/30 bg-amber-500/5">
           <CardContent className="flex items-center gap-3 p-6 text-sm text-amber-200">

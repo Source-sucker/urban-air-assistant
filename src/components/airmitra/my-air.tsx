@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import { Wind, MapPin, Gauge, Ban, WindArrowDown, Truck, School, Factory, RefreshCw } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
@@ -27,9 +28,14 @@ import {
 import { SpringNumber } from "@/components/fx/numbers";
 import { StarBorder } from "@/components/fx/cards";
 import { useAirMitra } from "@/lib/store";
-import { CITIES } from "@/lib/air/cities";
 import type { AirData } from "@/lib/air/engine";
 import { ModuleHeader, ProvenanceChip, AiExplain } from "./shared";
+
+interface CityOption {
+  id: string;
+  name: string;
+  region: string;
+}
 
 const GRAP_ICONS = [Wind, WindArrowDown, Truck, School, Factory];
 
@@ -92,13 +98,29 @@ function ChartTooltip({
 export function MyAirModule() {
   const city = useAirMitra((s) => s.city);
   const setCity = useAirMitra((s) => s.setCity);
+  const [cities, setCities] = useState<CityOption[]>([]);
   const [data, setData] = useState<AirData | null>(null);
   const [loading, setLoading] = useState(true);
+
+  // City catalog comes from the backend — nothing is bundled client-side.
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch("/api/meta");
+        if (!res.ok) throw new Error("meta failed");
+        const json = (await res.json()) as { cities: CityOption[] };
+        setCities(json.cities);
+      } catch {
+        setCities([]);
+      }
+    })();
+  }, []);
 
   const load = useCallback(async (cityId: string) => {
     setLoading(true);
     try {
       const res = await fetch(`/api/aqi?city=${cityId}`);
+      if (!res.ok) throw new Error("feed unavailable");
       const json = (await res.json()) as AirData;
       setData(json);
     } catch {
@@ -132,12 +154,12 @@ export function MyAirModule() {
         right={
           <div className="flex items-center gap-2">
             <MapPin className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-            <Select value={city} onValueChange={setCity}>
+            <Select value={city} onValueChange={setCity} disabled={cities.length === 0}>
               <SelectTrigger className="w-[190px] border-white/15 bg-white/5 text-stone-100">
-                <SelectValue placeholder="Select city" />
+                <SelectValue placeholder={cities.length === 0 ? "Loading cities…" : "Select city"} />
               </SelectTrigger>
               <SelectContent className="border-white/10 bg-stone-900 text-stone-100">
-                {CITIES.map((c) => (
+                {cities.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
                     {c.name} · {c.region}
                   </SelectItem>
@@ -180,7 +202,13 @@ export function MyAirModule() {
                     </div>
                     <div className="rounded-lg border border-white/10 bg-white/[0.03] p-2">
                       <p className="text-[11px] uppercase tracking-wider text-stone-500">PM10</p>
-                      <SpringNumber value={data.current.pm10} className="text-lg font-semibold text-stone-100" />
+                      <span className="text-lg font-semibold text-stone-100">
+                        {data.current.pm10 != null ? (
+                          <SpringNumber value={data.current.pm10} />
+                        ) : (
+                          "—"
+                        )}
+                      </span>
                       <span className="text-xs text-stone-500"> µg/m³</span>
                     </div>
                   </div>
@@ -287,8 +315,21 @@ export function MyAirModule() {
         </>
       ) : (
         <Card className="border-rose-500/30 bg-rose-500/5">
-          <CardContent className="p-6 text-sm text-rose-200">
-            Air data could not be loaded. Check your connection and hit refresh.
+          <CardContent className="flex flex-col items-start gap-4 p-6 text-sm text-rose-200">
+            <p>
+              The live Open-Meteo feed could not be reached, so this module shows no
+              numbers right now — AirMitra never displays estimated or invented
+              readings. Check your connection and retry.
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-rose-500/40 text-rose-200 hover:bg-rose-500/10"
+              onClick={() => load(city)}
+            >
+              <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
+              Retry live feed
+            </Button>
           </CardContent>
         </Card>
       )}

@@ -49,26 +49,19 @@ export function ProvenanceChip({
   provenance,
   fetchedAt,
 }: {
-  source: "open-meteo-live" | "seasonal-model";
+  source: string;
   provenance: string;
   fetchedAt: string;
 }) {
   const live = source === "open-meteo-live";
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-stone-400">
-      <Badge
-        variant="outline"
-        className={`gap-1.5 ${live ? "border-emerald-500/40 text-emerald-300" : "border-amber-500/40 text-amber-300"}`}
-      >
+      <Badge variant="outline" className="gap-1.5 border-emerald-500/40 text-emerald-300">
         <span className="relative flex h-2 w-2">
-          <span
-            className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-60 ${live ? "bg-emerald-400" : "bg-amber-400"}`}
-          />
-          <span
-            className={`relative inline-flex h-2 w-2 rounded-full ${live ? "bg-emerald-400" : "bg-amber-400"}`}
-          />
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
         </span>
-        {live ? "LIVE FEED" : "MODEL FALLBACK"}
+        {live ? "LIVE FEED" : "LIVE FEED · RETRYING"}
       </Badge>
       <span>
         {provenance} · updated {fetchedAt}

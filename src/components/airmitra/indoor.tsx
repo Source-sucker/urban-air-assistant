@@ -60,6 +60,7 @@ export function IndoorModule() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ homeType: ht, roomSqft: sqft, budgetInr: budget }),
       });
+      if (!res.ok) throw new Error("ranking failed");
       setData((await res.json()) as IndoorResponse);
     } catch {
       setData(null);
