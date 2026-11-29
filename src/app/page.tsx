@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { ShieldCheck, Github, Wind } from "lucide-react";
+import { ShieldCheck, Github, Wind, UserCog } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +15,7 @@ import { IndoorModule } from "@/components/airmitra/indoor";
 import { SwapsModule } from "@/components/airmitra/swaps";
 import { LedgerModule } from "@/components/airmitra/ledger";
 import { Reveal } from "@/components/fx/text";
+import { useAirMitra } from "@/lib/store";
 
 const PRINCIPLES = [
   {
@@ -30,8 +32,38 @@ const PRINCIPLES = [
   },
 ];
 
+// Hydration-safe gate: before the persisted profile loads, show a splash;
+// once loaded, first-time visitors are routed to the onboarding wizard.
+function useStoreHydrated() {
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => {
+    setHydrated(useAirMitra.persist.hasHydrated());
+    const unsub = useAirMitra.persist.onFinishHydration(() => setHydrated(true));
+    return () => unsub();
+  }, []);
+  return hydrated;
+}
+
+function BootSplash() {
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center bg-stone-950 text-stone-300">
+      <span className="flex h-14 w-14 animate-pulse items-center justify-center rounded-xl bg-emerald-600 text-white">
+        <Wind className="h-7 w-7" aria-hidden="true" />
+      </span>
+      <p className="mt-4 text-sm text-stone-500">Loading your profile…</p>
+    </div>
+  );
+}
+
 export default function Home() {
+  const router = useRouter();
   const [active, setActive] = useState<ModuleId>("my-air");
+  const hydrated = useStoreHydrated();
+  const onboarded = useAirMitra((s) => s.onboarded);
+
+  useEffect(() => {
+    if (hydrated && !onboarded) router.replace("/onboarding");
+  }, [hydrated, onboarded, router]);
 
   const scrollToModule = () => {
     document.getElementById("modules")?.scrollIntoView({ behavior: "smooth" });
@@ -43,6 +75,8 @@ export default function Home() {
       document.getElementById("modules")?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   };
+
+  if (!hydrated || !onboarded) return <BootSplash />;
 
   return (
     <div className="flex min-h-screen flex-col bg-stone-950 text-stone-200 selection:bg-emerald-500/30">
@@ -58,7 +92,17 @@ export default function Home() {
               Challenge 06
             </Badge>
           </div>
-          <nav aria-label="Repository">
+          <nav aria-label="Site" className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => router.push("/onboarding")}
+              className="text-stone-300"
+              aria-label="Re-run setup wizard"
+            >
+              <UserCog className="mr-2 h-4 w-4" aria-hidden="true" />
+              Setup
+            </Button>
             <Button variant="ghost" size="sm" asChild className="text-stone-300">
               <Link
                 href="https://github.com/Source-sucker/urban-air-assistant"

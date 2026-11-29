@@ -4,6 +4,20 @@ A GenAI-powered assistant that helps families and communities navigate severe wi
 
 Built for **PromptWars Virtual — Main Challenge 06** (Google for Developers × Hack2skill), using **Google Antigravity** as the development environment and the **Gemini API** for the explanation layer.
 
+## First run: the onboarding wizard
+
+First-time visitors land on `/onboarding` — a seven-step animated setup that tunes every module to one household:
+
+1. **Welcome** — what AirMitra computes and why the answers matter
+2. **Family** — a household/RWA name for the shareable Family Card (optional)
+3. **City** — searchable picker of the 16 covered cities, served from `GET /api/meta`
+4. **Home** — home type, main-room size and one-time budget (scale the indoor-air maths)
+5. **Day anchors** — school runs, commutes, exercise, market, airing (the Day Planner shifts the flexible ones)
+6. **Current habits** — commute/heating/waste baselines, so swap deltas are measured against what the household actually does
+7. **Ready** — a summary of the profile, then straight into the app
+
+Choices persist in `localStorage` (no account, no server). Every catalog in the wizard is fetched from the backend — a failed fetch shows an honest retry state instead of a fake list. The **Setup** button in the top bar re-runs the wizard at any time; skipping it keeps sensible defaults.
+
 ## The five modules
 
 | Module | What it does |

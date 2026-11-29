@@ -2,7 +2,7 @@
 
 // Text FX (React Bits patterns): BlurText, RotatingText, ShinyText, GradientText.
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
 // Words blur into place as the block scrolls into view.
@@ -42,16 +42,21 @@ export function BlurText({
   return (
     <span ref={ref} className="inline">
       {words.map((w, i) => (
-        <MTag
-          key={`${w}-${i}`}
-          className={className}
-          initial={reduce ? undefined : { opacity: 0, filter: "blur(10px)", y: 10 }}
-          animate={seen || reduce ? { opacity: 1, filter: "blur(0px)", y: 0 } : undefined}
-          transition={{ duration: 0.5, delay: delay + i * 0.055, ease: "easeOut" }}
-        >
-          {w}
-          {i < words.length - 1 ? " " : ""}
-        </MTag>
+        // The animated word span is an atomic inline box (its `filter` makes
+        // it one), so the breakable space must live OUTSIDE it — a NBSP or an
+        // in-span space gives the line no break opportunity and long
+        // headlines overflow their container.
+        <Fragment key={`${w}-${i}`}>
+          <MTag
+            className={className}
+            initial={reduce ? undefined : { opacity: 0, filter: "blur(10px)", y: 10 }}
+            animate={seen || reduce ? { opacity: 1, filter: "blur(0px)", y: 0 } : undefined}
+            transition={{ duration: 0.5, delay: delay + i * 0.055, ease: "easeOut" }}
+          >
+            {w}
+          </MTag>
+          {i < words.length - 1 ? " " : null}
+        </Fragment>
       ))}
     </span>
   );

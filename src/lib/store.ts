@@ -24,6 +24,7 @@ export interface LedgerEntry {
 }
 
 interface AirMitraState {
+  onboarded: boolean; // false until the /onboarding wizard completes (or is skipped)
   city: string;
   activities: string[];
   homeType: "apartment" | "independent" | "floor";
@@ -32,6 +33,8 @@ interface AirMitraState {
   swaps: Record<string, string>;
   familyName: string;
   ledger: LedgerEntry[];
+  completeOnboarding: () => void;
+  resetOnboarding: () => void; // re-run the wizard, keeping current profile values
   setCity: (city: string) => void;
   toggleActivity: (id: string) => void;
   setHomeType: (v: AirMitraState["homeType"]) => void;
@@ -47,6 +50,9 @@ interface AirMitraState {
 export const useAirMitra = create<AirMitraState>()(
   persist(
     (set) => ({
+      onboarded: false,
+      completeOnboarding: () => set({ onboarded: true }),
+      resetOnboarding: () => set({ onboarded: false }),
       city: "delhi",
       activities: ["school", "commute", "jog", "market", "airing"],
       homeType: "apartment",
