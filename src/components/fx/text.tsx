@@ -76,14 +76,14 @@ export function RotatingText({
   }, [words.length, interval, reduce]);
   return (
     <span className={`relative inline-block overflow-hidden align-bottom ${className}`}>
-      <AnimatePresence mode="popLayout" initial={false}>
+      <AnimatePresence mode="wait" initial={false}>
         <motion.span
           key={words[i]}
           className="inline-block"
-          initial={{ y: "100%", opacity: 0 }}
+          initial={{ y: "60%", opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          exit={{ y: "-100%", opacity: 0 }}
-          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          exit={{ y: "-60%", opacity: 0 }}
+          transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
         >
           {words[i]}
         </motion.span>
