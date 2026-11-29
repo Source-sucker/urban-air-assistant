@@ -22,8 +22,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CountUp, SpringNumber } from "@/components/fx/numbers";
-import { StarBorder, SpotlightCard } from "@/components/fx/cards";
+import { CountUp } from "@/components/fx/numbers";
+import { SpotlightCard } from "@/components/fx/cards";
 import { useAirMitra } from "@/lib/store";
 import type { PlanResult, PlanShift, HourPoint } from "@/lib/air/engine";
 import { ModuleHeader, AiExplain } from "./shared";
@@ -120,11 +120,6 @@ export function PlannerModule() {
     if (pm25 <= 250) return "#fb923c";
     if (pm25 <= 350) return "#f87171";
     return "#ef4444";
-  };
-
-  const shiftMarker = (hour: number, hourlyStart: number) => {
-    // hourly[0].hour is the anchor hour of the strip
-    return ((hour - hourlyStart) + 24) % 24;
   };
 
   return (

@@ -227,7 +227,7 @@ export function SwapsModule() {
               <div className="text-center">
                 <p className="flex items-center justify-center gap-1 text-sm text-stone-300">
                   <Cigarette className="h-4 w-4 text-amber-400" aria-hidden="true" />
-                  <SpringNumber value={data.totals.cigarettes} /> cigarettes' worth of PM
+                  <SpringNumber value={data.totals.cigarettes} /> cigarettes&apos; worth of PM
                 </p>
                 <p className="mt-1 text-xs text-stone-500">PM2.5 translation</p>
               </div>

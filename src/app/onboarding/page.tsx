@@ -35,6 +35,13 @@ interface MetaOption { id: string; label: string; desc: string }
 interface MetaCategory { id: string; label: string; baselineId: string; options: MetaOption[] }
 interface Meta { cities: CityOption[]; activities: MetaActivity[]; swapCategories: MetaCategory[] }
 
+// Pure fetch-and-shape: returns the /api/meta catalog, never touches React state.
+async function fetchMeta(): Promise<Meta> {
+  const res = await fetch("/api/meta");
+  if (!res.ok) throw new Error("meta failed");
+  return (await res.json()) as Meta;
+}
+
 // ── icon maps (mirror the modules that consume the same catalogs) ───────────
 
 const ACTIVITY_ICONS: Record<string, LucideIcon> = {
@@ -60,20 +67,15 @@ export default function OnboardingPage() {
   const reduce = useReducedMotion();
 
   const onboarded = useAirMitra((s) => s.onboarded);
+  // Step components read/write the store directly; the shell only needs the
+  // values for its summary screens and the completion flag.
   const familyName = useAirMitra((s) => s.familyName);
-  const setFamilyName = useAirMitra((s) => s.setFamilyName);
   const city = useAirMitra((s) => s.city);
-  const setCity = useAirMitra((s) => s.setCity);
   const homeType = useAirMitra((s) => s.homeType);
-  const setHomeType = useAirMitra((s) => s.setHomeType);
   const roomSqft = useAirMitra((s) => s.roomSqft);
-  const setRoomSqft = useAirMitra((s) => s.setRoomSqft);
   const budgetInr = useAirMitra((s) => s.budgetInr);
-  const setBudgetInr = useAirMitra((s) => s.setBudgetInr);
   const activities = useAirMitra((s) => s.activities);
-  const toggleActivity = useAirMitra((s) => s.toggleActivity);
   const swaps = useAirMitra((s) => s.swaps);
-  const setSwap = useAirMitra((s) => s.setSwap);
   const completeOnboarding = useAirMitra((s) => s.completeOnboarding);
 
   const [step, setStep] = useState(0);
@@ -81,17 +83,10 @@ export default function OnboardingPage() {
   const [metaState, setMetaState] = useState<"loading" | "ready" | "failed">("loading");
 
   // One fetch serves every step of the wizard — the client bundles no catalog.
-  const loadMeta = useCallback(async () => {
-    setMetaState("loading");
-    try {
-      const res = await fetch("/api/meta");
-      if (!res.ok) throw new Error("meta failed");
-      setMeta((await res.json()) as Meta);
-      setMetaState("ready");
-    } catch {
-      setMeta(null);
-      setMetaState("failed");
-    }
+  const loadMeta = useCallback(() => {
+    fetchMeta()
+      .then((m) => { setMeta(m); setMetaState("ready"); })
+      .catch(() => { setMeta(null); setMetaState("failed"); });
   }, []);
 
   useEffect(() => {
@@ -375,17 +370,10 @@ function CityStep() {
   const [metaState, setMetaState] = useState<"loading" | "ready" | "failed">("loading");
   const [filter, setFilter] = useState("");
 
-  const load = useCallback(async () => {
-    setMetaState("loading");
-    try {
-      const res = await fetch("/api/meta");
-      if (!res.ok) throw new Error("meta failed");
-      setMeta((await res.json()) as Meta);
-      setMetaState("ready");
-    } catch {
-      setMeta(null);
-      setMetaState("failed");
-    }
+  const load = useCallback(() => {
+    fetchMeta()
+      .then((m) => { setMeta(m); setMetaState("ready"); })
+      .catch(() => { setMeta(null); setMetaState("failed"); });
   }, []);
 
   useEffect(() => {
@@ -453,7 +441,7 @@ function CityStep() {
           </div>
         </>
       ) : metaState === "failed" ? (
-        <MetaFailed what="city" onRetry={load} />
+        <MetaFailed what="city" onRetry={() => { setMetaState("loading"); load(); }} />
       ) : (
         <div className="mt-6 grid gap-2 sm:grid-cols-2">
           {[0, 1, 2, 3, 4, 5].map((i) => (
@@ -554,17 +542,10 @@ function AnchorsStep() {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [metaState, setMetaState] = useState<"loading" | "ready" | "failed">("loading");
 
-  const load = useCallback(async () => {
-    setMetaState("loading");
-    try {
-      const res = await fetch("/api/meta");
-      if (!res.ok) throw new Error("meta failed");
-      setMeta((await res.json()) as Meta);
-      setMetaState("ready");
-    } catch {
-      setMeta(null);
-      setMetaState("failed");
-    }
+  const load = useCallback(() => {
+    fetchMeta()
+      .then((m) => { setMeta(m); setMetaState("ready"); })
+      .catch(() => { setMeta(null); setMetaState("failed"); });
   }, []);
 
   useEffect(() => {
@@ -617,7 +598,7 @@ function AnchorsStep() {
           })}
         </div>
       ) : metaState === "failed" ? (
-        <MetaFailed what="activity" onRetry={load} />
+        <MetaFailed what="activity" onRetry={() => { setMetaState("loading"); load(); }} />
       ) : (
         <div className="mt-6 grid gap-3 sm:grid-cols-2">
           {[0, 1, 2, 3].map((i) => (
@@ -637,17 +618,10 @@ function HabitsStep() {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [metaState, setMetaState] = useState<"loading" | "ready" | "failed">("loading");
 
-  const load = useCallback(async () => {
-    setMetaState("loading");
-    try {
-      const res = await fetch("/api/meta");
-      if (!res.ok) throw new Error("meta failed");
-      setMeta((await res.json()) as Meta);
-      setMetaState("ready");
-    } catch {
-      setMeta(null);
-      setMetaState("failed");
-    }
+  const load = useCallback(() => {
+    fetchMeta()
+      .then((m) => { setMeta(m); setMetaState("ready"); })
+      .catch(() => { setMeta(null); setMetaState("failed"); });
   }, []);
 
   useEffect(() => {
@@ -711,7 +685,7 @@ function HabitsStep() {
           })}
         </div>
       ) : metaState === "failed" ? (
-        <MetaFailed what="habits" onRetry={load} />
+        <MetaFailed what="habits" onRetry={() => { setMetaState("loading"); load(); }} />
       ) : (
         <div className="mt-6 space-y-4">
           {[0, 1, 2].map((i) => (

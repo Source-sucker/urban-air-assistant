@@ -5,7 +5,6 @@
 
 import { motion } from "framer-motion";
 import { Wind, Clock, HomeIcon, Recycle, Users } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 
 export const MODULES = [
   { id: "my-air", label: "My Air Now", short: "Now", icon: Wind },

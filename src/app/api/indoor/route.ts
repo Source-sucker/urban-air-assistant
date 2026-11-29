@@ -13,8 +13,12 @@ export async function POST(req: NextRequest) {
     const homeType = ["apartment", "independent", "floor"].includes(body.homeType ?? "")
       ? (body.homeType as string)
       : "apartment";
-    const roomSqft = Math.min(400, Math.max(40, Number(body.roomSqft) || 120));
-    const budgetInr = Math.min(30000, Math.max(0, Number(body.budgetInr) ?? 3000));
+    // Number(undefined) is NaN, and ?? does not catch NaN — guard with
+    // Number.isFinite so an empty body falls back to the documented defaults.
+    const parsedSqft = Number(body.roomSqft);
+    const roomSqft = Math.min(400, Math.max(40, Number.isFinite(parsedSqft) ? parsedSqft : 120));
+    const parsedBudget = Number(body.budgetInr);
+    const budgetInr = Math.min(30000, Math.max(0, Number.isFinite(parsedBudget) ? parsedBudget : 3000));
     const { hacks, roomFactor } = rankIndoorHacks(homeType, roomSqft, budgetInr);
     return NextResponse.json({
       homeType,

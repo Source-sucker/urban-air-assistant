@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { ShieldCheck, Github, Wind, UserCog } from "lucide-react";
@@ -8,7 +8,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Hero } from "@/components/airmitra/hero";
-import { Dock, MODULES, type ModuleId } from "@/components/airmitra/nav";
+import { Dock, type ModuleId } from "@/components/airmitra/nav";
 import { MyAirModule } from "@/components/airmitra/my-air";
 import { PlannerModule } from "@/components/airmitra/planner";
 import { IndoorModule } from "@/components/airmitra/indoor";
@@ -35,13 +35,12 @@ const PRINCIPLES = [
 // Hydration-safe gate: before the persisted profile loads, show a splash;
 // once loaded, first-time visitors are routed to the onboarding wizard.
 function useStoreHydrated() {
-  const [hydrated, setHydrated] = useState(false);
-  useEffect(() => {
-    setHydrated(useAirMitra.persist.hasHydrated());
-    const unsub = useAirMitra.persist.onFinishHydration(() => setHydrated(true));
-    return () => unsub();
-  }, []);
-  return hydrated;
+  // zustand's canonical hydration subscription — no setState-in-effect.
+  return useSyncExternalStore(
+    (onChange) => useAirMitra.persist.onFinishHydration(onChange),
+    () => useAirMitra.persist.hasHydrated(),
+    () => false, // SSR snapshot: splash until the client hydrates
+  );
 }
 
 function BootSplash() {

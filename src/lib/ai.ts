@@ -101,7 +101,7 @@ export async function explain(topic: string, payload: unknown): Promise<ExplainR
   }
 }
 
-function fallbackText(topic: string, payload: unknown): string {
+export function fallbackText(topic: string, payload: unknown): string {
   const p = (payload as Record<string, unknown>) ?? {};
   switch (topic) {
     case "air": {

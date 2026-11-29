@@ -27,7 +27,11 @@ export function istStamp(date: Date): string {
 }
 
 function istDateKey(date: Date): string {
-  return `${date.getUTCFullYear()}-${date.getUTCMonth() + 1}-${date.getUTCDate()}`;
+  // Zero-padded to match the ISO keys Open-Meteo returns ("2026-12-05",
+  // never "2026-12-5") — without padding every 1st-9th day of a month
+  // filtered out the whole feed and the API 503'd.
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${date.getUTCFullYear()}-${p(date.getUTCMonth() + 1)}-${p(date.getUTCDate())}`;
 }
 
 export interface HourPoint {
@@ -156,7 +160,6 @@ export interface AirData {
 
 export async function getAirData(cityId?: string | null): Promise<AirData> {
   const city = getCity(cityId);
-  const now = istNow();
 
   const cached = cache.get(city.id);
   const entry =

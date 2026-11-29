@@ -9,7 +9,6 @@ import { Users, Copy, Check, Trash2, Flame, ShieldCheck, Sparkles } from "lucide
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CountUp, SpringNumber } from "@/components/fx/numbers";
 import { TiltedCard, SpotlightCard } from "@/components/fx/cards";
@@ -88,7 +87,7 @@ export function LedgerModule() {
         <Card className="border-white/10 bg-white/[0.04] lg:col-span-3">
           <CardContent className="p-5">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-stone-100">This week's verified actions</h3>
+              <h3 className="text-sm font-semibold text-stone-100">This week&apos;s verified actions</h3>
               {ledger.length > 0 ? (
                 <Button size="sm" variant="ghost" className="text-stone-400 hover:text-rose-300" onClick={clearLedger}>
                   <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" /> Clear

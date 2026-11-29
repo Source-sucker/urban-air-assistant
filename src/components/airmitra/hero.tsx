@@ -35,6 +35,34 @@ function LiveChip({ d }: { d: ChipData }) {
   );
 }
 
+// Pure fetch-and-shape: returns feed data, never touches React state.
+async function fetchFeed(): Promise<{ chips: ChipData[]; cityCount: number }> {
+  const metaRes = await fetch("/api/meta");
+  if (!metaRes.ok) throw new Error("meta failed");
+  const meta = (await metaRes.json()) as { cities: Array<{ id: string }> };
+  const ids = meta.cities.slice(0, 8).map((c) => c.id);
+
+  const results = await Promise.allSettled(
+    ids.map(async (c) => {
+      const res = await fetch(`/api/aqi?city=${c}`);
+      if (!res.ok) throw new Error("bad status");
+      const j = await res.json();
+      return {
+        city: j.city.name,
+        aqi: j.current.aqi,
+        bandLabel: j.current.band.label,
+        color: j.current.band.color,
+        pm25: j.current.pm25,
+      } as ChipData;
+    }),
+  );
+  const ok = results
+    .filter((r): r is PromiseFulfilledResult<ChipData> => r.status === "fulfilled")
+    .map((r) => r.value);
+  if (ok.length === 0) throw new Error("feed unavailable");
+  return { chips: ok, cityCount: meta.cities.length };
+}
+
 export function Hero({ onStart }: { onStart: () => void }) {
   const [chips, setChips] = useState<ChipData[]>([]);
   const [cityCount, setCityCount] = useState<number | null>(null);
@@ -42,40 +70,17 @@ export function Hero({ onStart }: { onStart: () => void }) {
 
   // The marquee cities are whatever the backend currently serves — no
   // hardcoded list, and no fabricated readings when the feed is down.
-  const loadFeed = useCallback(async () => {
-    setFeedState("loading");
-    setChips([]);
-    try {
-      const metaRes = await fetch("/api/meta");
-      if (!metaRes.ok) throw new Error("meta failed");
-      const meta = (await metaRes.json()) as { cities: Array<{ id: string }> };
-      setCityCount(meta.cities.length);
-      const ids = meta.cities.slice(0, 8).map((c) => c.id);
-
-      const results = await Promise.allSettled(
-        ids.map(async (c) => {
-          const res = await fetch(`/api/aqi?city=${c}`);
-          if (!res.ok) throw new Error("bad status");
-          const j = await res.json();
-          return {
-            city: j.city.name,
-            aqi: j.current.aqi,
-            bandLabel: j.current.band.label,
-            color: j.current.band.color,
-            pm25: j.current.pm25,
-          } as ChipData;
-        }),
-      );
-      const ok = results
-        .filter((r): r is PromiseFulfilledResult<ChipData> => r.status === "fulfilled")
-        .map((r) => r.value);
-      if (ok.length === 0) throw new Error("feed unavailable");
-      setChips(ok);
-      setFeedState("live");
-    } catch {
-      setChips([]);
-      setFeedState("unavailable");
-    }
+  const loadFeed = useCallback(() => {
+    fetchFeed()
+      .then((r) => {
+        setCityCount(r.cityCount);
+        setChips(r.chips);
+        setFeedState("live");
+      })
+      .catch(() => {
+        setChips([]);
+        setFeedState("unavailable");
+      });
   }, []);
 
   useEffect(() => {
@@ -196,7 +201,7 @@ export function Hero({ onStart }: { onStart: () => void }) {
               size="sm"
               variant="outline"
               className="border-amber-500/40 text-amber-200 hover:bg-amber-500/10"
-              onClick={loadFeed}
+              onClick={() => { setFeedState("loading"); setChips([]); loadFeed(); }}
             >
               <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
               Retry live feed
